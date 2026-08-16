@@ -11,6 +11,57 @@ services:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ddd-forum-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: ddd-forum-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/ddd-forum?schema=public"
+      PORT: 3000
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY}
+      NEW_RELIC_APP_NAME: ddd-forum-backend
+      NEW_RELIC_LOG: stdout
+      NEW_RELIC_LOG_LEVEL: info
+      NEW_RELIC_DISTRIBUTED_TRACING_ENABLED: "true"
+      NEW_RELIC_APPLICATION_LOGGING_ENABLED: "true"
+      ENV_NEW_RELIC_NO_CONFIG_FILE: "true"
+    ports:
+      - "3000:3000"
+    networks:
+      - ddd-forum-network
+
+  newrelic-infra:
+    build:
+      context: ./docker/newrelic-infra
+    container_name: newrelic-infra
+    network_mode: host
+    pid: host
+    privileged: true
+    cap_add:
+      - SYS_PTRACE
+    volumes:
+      - /:/host:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./newrelic/integrations.d:/etc/newrelic-infra/integrations.d:ro
+    environment:
+      NRIA_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY}
+      NRIA_LOGLEVEL: info
+    restart: unless-stopped
+
+networks:
+  ddd-forum-network:
+    driver: bridge
 
 volumes:
   postgres_data:

@@ -1,11 +1,19 @@
 import 'dotenv/config';
+import newrelic from 'newrelic';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
+import { createLogger, transports, format } from 'winston';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
 import { PrismaClient, User } from './generated/prisma';
 import { Errors } from './constants';
+
+const logger = createLogger({
+  level: 'info',
+  format: format.combine(format.timestamp(), format.json()),
+  transports: [new transports.Console()],
+});
 
 const app = express();
 
@@ -23,6 +31,7 @@ app.use(cors())
 app.post('/users/new', async (req: Request, res: Response) => {
   try {
     const userData = req.body;
+    newrelic.addCustomAttributes({ email: req.body.email, username: req.body.username });
 
     const isDataValid = !!req.body.email && !!req.body.username && !!req.body.password && !!req.body.firstName && !!req.body.lastName;
 
@@ -74,6 +83,7 @@ app.post('/users/new', async (req: Request, res: Response) => {
       success: true,
     });
   } catch (error) {
+    newrelic.noticeError(error as Error);
     return res.status(500).json({
       error: Errors.ServerError,
       data: undefined,
@@ -87,6 +97,7 @@ app.post('/users/edit/:userId', async (req: Request, res: Response) => {
   try {
     const userData = req.body;
     const userId = req.params.userId;
+    newrelic.addCustomAttributes({ userId: String(userId), email: req.body.email, username: req.body.username });
 
     const isDataValid = !!req.body.email && !!req.body.username && !!req.body.firstName && !!req.body.lastName;
 
@@ -167,6 +178,7 @@ app.post('/users/edit/:userId', async (req: Request, res: Response) => {
       success: true,
     });
   } catch (error) {
+    newrelic.noticeError(error as Error);
     return res.status(500).json({
       error: Errors.ServerError,
       data: undefined,
@@ -179,6 +191,7 @@ app.post('/users/edit/:userId', async (req: Request, res: Response) => {
 app.get('/users', async (req: Request, res: Response) => {
   try {
     const userEmail = req.query.email as string;
+    newrelic.addCustomAttributes({ email: userEmail });
 
     if (!userEmail) {
       return res
@@ -204,12 +217,15 @@ app.get('/users', async (req: Request, res: Response) => {
       })
     }
 
+    logger.info('Sending user by email', { userEmail });
+
     return res.status(200).json({
       error: undefined,
       data: parseUserForResponse(user),
       success: true,
     });
   } catch (error) {
+    newrelic.noticeError(error as Error);
     return res.status(500).json({
       error: Errors.ServerError,
       data: undefined,

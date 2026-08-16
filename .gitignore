@@ -1,9 +1,10 @@
 .idea
 
 node_modules
-package-lock.json
 build
 
 /src/generated/prisma
 
 .env
+
+.claude

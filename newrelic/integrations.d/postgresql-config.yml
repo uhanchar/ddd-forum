@@ -1,0 +1,17 @@
+integrations:
+  - name: nri-postgresql
+    env:
+      USERNAME: postgres
+      PASSWORD: postgres
+      HOSTNAME: localhost
+      PORT: 5433
+      DATABASE: ddd-forum
+      COLLECTION_LIST: 'ALL'
+      COLLECT_DB_LOCK_METRICS: false
+      ENABLE_QUERY_MONITORING: true
+      QUERY_MONITORING_RESPONSE_TIME_THRESHOLD: 500
+      TIMEOUT: 10
+    interval: 30s
+    labels:
+      env: development
+      role: postgresql
